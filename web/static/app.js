@@ -61,7 +61,7 @@
     try {
       const res = await fetch("/api/drift");
       const d = await res.json();
-      badges.drift.textContent = `drift KL: ${d.kl.toFixed(3)} ${d.drifted ? "(DRIFTED)" : ""}`;
+      badges.drift.textContent = `drift JS: ${d.score.toFixed(3)} ${d.drifted ? "(DRIFTED)" : ""}`;
       badges.drift.className = "badge drift " + (d.drifted ? "bad" : "ok");
     } catch (e) { /* ignore */ }
   }

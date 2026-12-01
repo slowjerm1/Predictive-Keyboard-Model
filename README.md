@@ -40,7 +40,7 @@ dashboard.
 | Intelligent caching | `predictive_keyboard/serving/cache.py` — LRU cache of popular contexts |
 | A/B testing | `predictive_keyboard/serving/ab.py` — deterministic hashed traffic splits between model versions |
 | Shadow deployments | run the candidate model silently alongside control and measure top-3 agreement before promotion |
-| Drift detection | `predictive_keyboard/monitoring/drift.py` — KL(live ‖ train) over word distributions |
+| Drift detection | `predictive_keyboard/monitoring/drift.py` — Jensen-Shannon divergence between live and training word distributions (bounded, support-robust) |
 | Retraining loop | `predictive_keyboard/monitoring/retrain.py` — drift/manual trigger → train → register candidate → shadow |
 | Live dashboard | `web/dashboard.html` — requests, latency percentiles, cache hit rate, drift gauge, A/B CTR, loss curves |
 

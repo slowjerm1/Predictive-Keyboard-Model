@@ -97,7 +97,7 @@
     $("st-latency-mean").textContent = `mean ${m.latency_ms.mean} ms · p99 ${m.latency_ms.p99} ms`;
     $("st-cache").textContent = `${(m.cache.hit_rate * 100).toFixed(1)}%`;
     $("st-cache-size").textContent = `${m.cache.hits} hits / ${m.cache.misses} misses · ${m.cache.size} cached`;
-    $("st-drift").textContent = m.drift.kl.toFixed(4);
+    $("st-drift").textContent = m.drift.score.toFixed(4);
     $("st-drift-state").textContent = m.drift.drifted
       ? `ABOVE threshold ${m.drift.threshold} — retrain soon`
       : `below threshold ${m.drift.threshold} · window ${m.drift.window_tokens} tokens`;
@@ -109,9 +109,12 @@
     $("st-candidate").textContent = cand ? `candidate: ${cand[0]}` : "no candidate";
     $("st-exp").textContent = m.experiment.mode;
     $("st-exp-sub").textContent =
-      m.experiment.candidate_version != null
+      (m.experiment.candidate_version != null
         ? `${Math.round(m.experiment.candidate_traffic * 100)}% → ${m.experiment.candidate_version}`
-        : "no candidate version";
+        : "no candidate version") +
+      (m.shadow.top1_agreement != null
+        ? ` · shadow top-1 agreement ${(m.shadow.top1_agreement * 100).toFixed(0)}%`
+        : "");
 
     // charts
     const rt = m.requests_timeline.slice(-30);
@@ -119,7 +122,7 @@
     const lt = m.latency_timeline.slice(-30);
     lineChart($("chart-latency"), [{ data: lt.map((r) => r.avg ?? 0), color: "#7c5cff" }]);
     const dt = m.drift_timeline.slice(-30);
-    lineChart($("chart-drift"), [{ data: dt.map((r) => r.kl ?? 0), color: "#2fbf71" }], {
+    lineChart($("chart-drift"), [{ data: dt.map((r) => r.score ?? 0), color: "#2fbf71" }], {
       threshold: m.drift.threshold,
     });
 

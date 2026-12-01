@@ -66,7 +66,7 @@ def test_metrics_snapshot_shape(client):
     for key in ("requests_total", "latency_ms", "cache", "batching", "drift", "experiment", "models"):
         assert key in m
     assert m["requests_total"] >= 1
-    assert "kl" in m["drift"]
+    assert "score" in m["drift"]
 
 
 def test_ab_routing_deterministic(client, sandbox):

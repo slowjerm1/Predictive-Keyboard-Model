@@ -25,7 +25,7 @@
       <div class="stat"><div class="k">Requests</div><div class="v" id="st-requests">–</div><div class="s" id="st-uptime">–</div></div>
       <div class="stat"><div class="k">Latency p50 / p95</div><div class="v" id="st-latency">–</div><div class="s" id="st-latency-mean">–</div></div>
       <div class="stat"><div class="k">Cache hit rate</div><div class="v" id="st-cache">–</div><div class="s" id="st-cache-size">–</div></div>
-      <div class="stat"><div class="k">Drift KL</div><div class="v" id="st-drift">–</div><div class="s" id="st-drift-state">–</div></div>
+      <div class="stat"><div class="k">Drift (JS)</div><div class="v" id="st-drift">–</div><div class="s" id="st-drift-state">–</div></div>
       <div class="stat"><div class="k">Active model</div><div class="v" id="st-model">–</div><div class="s" id="st-candidate">–</div></div>
       <div class="stat"><div class="k">Experiment</div><div class="v" id="st-exp">–</div><div class="s" id="st-exp-sub">–</div></div>
     </section>
@@ -43,7 +43,7 @@
 
     <section class="two-col">
       <div class="panel">
-        <h3>Drift (KL vs training distribution)</h3>
+        <h3>Drift (Jensen-Shannon vs training distribution)</h3>
         <canvas class="chart" id="chart-drift"></canvas>
       </div>
       <div class="panel">
