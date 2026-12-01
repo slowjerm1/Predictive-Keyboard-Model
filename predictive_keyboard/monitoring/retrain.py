@@ -80,7 +80,7 @@ class RetrainController:
     def maybe_auto_trigger(self) -> None:
         snap = self.drift.snapshot()
         if snap["drifted"]:
-            self.trigger(f"drift KL {snap['kl']} > {snap['threshold']}")
+            self.trigger(f"drift JS {snap['score']} > {snap['threshold']}")
 
     # ------------------------------------------------------------- worker
     def _run(self, reason: str) -> None:

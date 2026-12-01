@@ -33,7 +33,7 @@ class MetricsStore:
         self.latencies_ms: deque[float] = deque(maxlen=2000)
         self.requests_timeline: deque[dict] = deque(maxlen=history_minutes)   # {"t": minute, "count": n}
         self.latency_timeline: deque[dict] = deque(maxlen=history_minutes)    # {"t": minute, "sum": x, "count": n}
-        self.drift_timeline: deque[dict] = deque(maxlen=history_minutes)      # {"t": minute, "kl": x}
+        self.drift_timeline: deque[dict] = deque(maxlen=history_minutes)      # {"t": minute, "score": x}
         self.recent_suggestions: deque[dict] = deque(maxlen=100)
         self.events: deque[dict] = deque(maxlen=200)                          # training/retrain/system events
 
@@ -68,20 +68,20 @@ class MetricsStore:
                 }
             )
 
-    def record_shadow(self, agree: bool) -> None:
+    def record_shadow(self, agree_top1: bool) -> None:
         with self._lock:
             self.shadow_runs += 1
-            self.shadow_agreements += int(agree)
+            self.shadow_agreements += int(agree_top1)
 
     def record_feedback(self, version: str, accepted: bool = True) -> None:
         with self._lock:
             if accepted:
                 self.accepts_by_version[version] = self.accepts_by_version.get(version, 0) + 1
 
-    def record_drift(self, kl: float) -> None:
+    def record_drift(self, score: float) -> None:
         minute = int(_now() // _MINUTE) * _MINUTE
         with self._lock:
-            self._bump_timeline(self.drift_timeline, minute, "kl", kl, agg="max")
+            self._bump_timeline(self.drift_timeline, minute, "score", score, agg="max")
 
     def record_error(self) -> None:
         with self._lock:
@@ -129,7 +129,7 @@ class MetricsStore:
                 "accepts_total": total_feedback,
                 "shadow": {
                     "runs": self.shadow_runs,
-                    "agreement_rate": round(self.shadow_agreements / self.shadow_runs, 4)
+                    "top1_agreement": round(self.shadow_agreements / self.shadow_runs, 4)
                     if self.shadow_runs
                     else None,
                 },

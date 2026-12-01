@@ -136,7 +136,7 @@ class Predictor:
         words = tokenize(context)
         ids = self.feature_store.context_features(context)
         self.drift.update(words[-config.CONTEXT_LENGTH :])
-        self.metrics.record_drift(self.drift.kl())
+        self.metrics.record_drift(self.drift.js())
 
         key = request_id or f"{context}|{time.time_ns()}"  # unique unless caller pins it
         arm = self.experiment.assign(key)
@@ -158,9 +158,15 @@ class Predictor:
         shadow_info = None
         if exp.mode == "shadow" and exp.candidate_version and exp.candidate_version != version:
             cand = await self.batcher.submit({"version": exp.candidate_version, "ids": ids, "k": top_k})
-            agree = [s["word"] for s in suggestions] == [c["word"] for c in cand]
-            self.metrics.record_shadow(agree)
-            shadow_info = {"version": exp.candidate_version, "top3": cand, "agree": agree}
+            agree_top1 = bool(suggestions) and suggestions[0]["word"] == cand[0]["word"]
+            overlap = len({s["word"] for s in suggestions} & {c["word"] for c in cand}) / max(len(suggestions), 1)
+            self.metrics.record_shadow(agree_top1)
+            shadow_info = {
+                "version": exp.candidate_version,
+                "top3": cand,
+                "agree": agree_top1,
+                "top3_overlap": round(overlap, 2),
+            }
 
         latency = (time.time() - t0) * 1000
         self.metrics.record_suggestion(
