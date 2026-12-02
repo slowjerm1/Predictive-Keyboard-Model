@@ -18,7 +18,7 @@
 Type a few words and the model suggests the next three — like a smartphone keyboard. But this
 repository is more than a model: it wraps the classic **PyTorch LSTM tutorial** in the production
 infrastructure described in the *Machine Learning System Design Blueprint* — a shared feature
-store, a model registry, batched + cached serving, A/B testing, shadow deployments, drift
+store, a model registry, batched and cached serving, A/B testing, shadow deployments, drift
 detection with a retraining loop, and a live metrics dashboard.
 
 > *"The model is just 5% of the system. The real challenge? Building the infrastructure that
@@ -37,14 +37,14 @@ detection with a retraining loop, and a live metrics dashboard.
 - [Testing](#testing)
 - [Configuration](#configuration)
 - [Project structure](#project-structure)
-- [Dataset & credits](#dataset--credits)
+- [Dataset and credits](#dataset-and-credits)
 
 ## Architecture
 
 ```mermaid
 flowchart TB
     subgraph offline["Offline — training pipeline"]
-        corpus[("Sherlock Holmes corpus<br/>(~128k tokens)")]
+        corpus[("Sherlock Holmes corpus<br/>(about 128K tokens)")]
         prep["Tokenize and sliding windows<br/>(3 context words → next word)"]
         registry[("Model Registry<br/>v1 · v2 · v3 · v4")]
         corpus --> prep
@@ -59,7 +59,7 @@ flowchart TB
         api["FastAPI /api/suggest"]
         batch["Micro-batcher"]
         cache["LRU prediction cache"]
-        ab["A/B + shadow router"]
+        ab["A/B and shadow router"]
         serve["LSTM forward pass"]
         api --> cache
         api --> ab
@@ -102,7 +102,7 @@ flowchart LR
 |---|---|---|
 | **Feature store** | One `FeatureStore` class converts text → features for training *and* serving, eliminating training/serving skew | `predictive_keyboard/features.py` |
 | **Training pipeline** | Tokenize → vocabulary → sliding windows → LSTM, with batching, gradient clipping, validation split | `train.py`, `dataset.py` |
-| **Model registry** | Immutable versions with metrics/history; `active` + `candidate` slots; disk manifest as source of truth | `registry.py` |
+| **Model registry** | Immutable versions with metrics and history; `active` and `candidate` slots; disk manifest as source of truth | `registry.py` |
 | **Request batching** | Concurrent requests merged into one forward pass (micro-batching) | `serving/batching.py` |
 | **Intelligent caching** | LRU cache of popular contexts — often sub-millisecond responses | `serving/cache.py` |
 | **A/B testing** | Deterministic hashed traffic splits between model versions, CTR tracking | `serving/ab.py` |
@@ -134,10 +134,10 @@ Prefer to run the steps individually?
 
 ```bash
 python scripts/download_data.py                                  # fetch corpus
-.venv/bin/python -m predictive_keyboard.cli prepare              # tokenize + feature store
-.venv/bin/python -m predictive_keyboard.cli train                # train + register v1
-.venv/bin/python -m predictive_keyboard.cli retrain              # train + register candidate
-.venv/bin/python -m predictive_keyboard.cli serve                # API + web UI on :8000
+.venv/bin/python -m predictive_keyboard.cli prepare              # tokenize and build the feature store
+.venv/bin/python -m predictive_keyboard.cli train                # train and register v1
+.venv/bin/python -m predictive_keyboard.cli retrain              # train and register a candidate
+.venv/bin/python -m predictive_keyboard.cli serve                # API and web UI on port 8000
 .venv/bin/python -m predictive_keyboard.cli suggest              # interactive CLI suggestions
 ```
 
@@ -147,9 +147,9 @@ The architecture is the tutorial's, unchanged: `Embedding(64) → LSTM(128) → 
 predicting the next word from the previous **three** lowercased words (1.6M parameters).
 
 What *did* change is the training loop. The original tutorial loop diverges — its loss rises
-every epoch (batch size 1, lr 0.005). This pipeline uses mini-batches (256), Adam (2e-3),
-gradient clipping and a held-out validation split. Training the full corpus takes ~2 minutes
-per run on 2 CPU cores:
+every epoch (batch size 1 and a learning rate of 0.005). This pipeline uses mini-batches (256),
+Adam (2e-3), gradient clipping and a held-out validation split. Training the full corpus takes
+about 2 minutes per run on 2 CPU cores:
 
 | Epoch | Train loss | Val. loss | Top-3 accuracy |
 |------:|-----------:|----------:|---------------:|
@@ -177,10 +177,10 @@ Top-3 predictions (from the live service, model v1):
 inference both call `context_features(text)`, so the model at serving time sees *exactly* what
 it saw during training — the fix Amazon adopted after feature drift cost them accuracy.
 
-### Model registry & versioning
+### Model registry and versioning
 
 Every training run lands as an immutable version (`artifacts/registry/vN/`) with its metrics,
-hyper-parameters and per-epoch history. The registry keeps two pointers:
+hyperparameters and per-epoch history. The registry keeps two pointers:
 
 - **active** — the version serving users;
 - **candidate** — the version under evaluation in shadow/A-B mode.
@@ -195,7 +195,7 @@ Two classic "beyond REST" patterns from the blueprint:
 - **Micro-batching** — requests arriving within 20 ms of each other are merged into a single
   forward pass (up to 64 at a time), amortizing framework overhead under load.
 - **LRU cache** — repeated contexts skip the model entirely (cache hits show as *hit* in the
-  dashboard's prediction log and often respond in < 5 ms).
+  dashboard's prediction log and often respond in under 5 ms).
 
 ### A/B testing and shadow deployments
 
@@ -203,8 +203,8 @@ The system supports the full risk-reduction ladder before any model reaches user
 
 1. **Shadow mode** — the candidate predicts on every request *alongside* the control model, but
    users only ever see control output. The dashboard tracks top-1 agreement (v1 vs. freshly
-   retrained v4: **~67%** on live traffic).
-2. **A/B mode** — a hashed, deterministic share of traffic (`candidate_traffic`, e.g. 30%) is
+   retrained v4: about 67% on live traffic).
+2. **A/B mode** — a hashed, deterministic share of traffic (`candidate_traffic`, e.g., 30%) is
    served by the candidate. Each accepted suggestion feeds the per-version **CTR** so the two
    models can be compared on real engagement.
 3. **Promotion** — when you're convinced, `POST /api/models/{version}/activate` (or the
@@ -216,8 +216,8 @@ A/B assignment hashes `request_id`, so a user stays in the same arm across reque
 
 Live word statistics are compared against the training distribution using **Jensen-Shannon
 divergence** — bounded in $[0, \ln 2]$ and robust to support mismatch (raw KL divergence
-explodes when the live window hasn't yet observed a rare training word; we learned this the hard
-way and you can read the reasoning in `monitoring/drift.py`).
+explodes when the live window hasn't yet observed a rare training word — we learned this the
+hard way; see `monitoring/drift.py` for the full reasoning).
 
 When JS divergence crosses the threshold (default `0.35`), the retraining loop — or a click on
 **Trigger retrain** — trains a fresh model and registers it as the experiment's candidate:
@@ -237,7 +237,7 @@ GET  /api/retrain/status     →  {"running": false,
 Everything the blueprint demands from "a live dashboard tracking all metrics", in one page:
 
 - **Stat cards** — total requests, latency p50/p95, cache hit rate, drift score with threshold
-  state, active model + candidate, experiment mode and traffic split.
+  state, active model and candidate, experiment mode and traffic split.
 - **Requests per minute** and **average latency per minute** — volume and performance over time.
 - **Drift chart** — Jensen-Shannon divergence against the training distribution, with the
   retraining threshold drawn as a red line.
@@ -245,14 +245,14 @@ Everything the blueprint demands from "a live dashboard tracking all metrics", i
 - **Validation loss** — training curves for every registered version, straight from the registry.
 - **Experiment control** — switch between `Off`, `Shadow` and `A/B`, set candidate traffic, or
   trigger a retrain without leaving the page.
-- **Model registry & prediction log** — every version with its metrics, and a live feed of
+- **Model registry and prediction log** — every version with its metrics, and a live feed of
   predictions showing context, top-3 suggestions, serving version, arm, latency and cache state.
 
 ## API reference
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/suggest?context=…&top_k=3` | Top-3 next words + serving version, arm, latency, cache status, shadow comparison |
+| `GET /api/suggest?context=…&top_k=3` | Top-3 next words with serving version, arm, latency, cache status and shadow comparison |
 | `POST /api/feedback` | Record an accepted suggestion (feeds per-version CTR) |
 | `GET /api/metrics` | Full dashboard snapshot: requests, latency, cache, batching, drift, A/B, events |
 | `GET /api/models` | Registry listing with roles and metrics |
@@ -262,7 +262,7 @@ Everything the blueprint demands from "a live dashboard tracking all metrics", i
 | `POST /api/retrain` | Trigger the retraining loop (respects cooldown) |
 | `GET /api/retrain/status` | Retrain progress and history |
 | `GET /api/drift` | Current drift score, threshold and window size |
-| `GET /api/health` | Liveness probe + active model |
+| `GET /api/health` | Liveness probe and active model |
 
 Example:
 
@@ -284,11 +284,11 @@ $ curl "http://localhost:8000/api/suggest?context=holmes%20looked%20at%20the"
 
 ```bash
 .venv/bin/python -m predictive_keyboard.cli prepare    # tokenize corpus → feature store
-.venv/bin/python -m predictive_keyboard.cli train      # train + register (options: --epochs --lr --version)
+.venv/bin/python -m predictive_keyboard.cli train      # train and register (options: --epochs --lr --version)
 .venv/bin/python -m predictive_keyboard.cli evaluate   # held-out metrics for a registered version
 .venv/bin/python -m predictive_keyboard.cli suggest    # interactive top-k suggestions in the terminal
 .venv/bin/python -m predictive_keyboard.cli retrain    # train with a fresh seed → register as candidate
-.venv/bin/python -m predictive_keyboard.cli serve      # run the API + web UI (--host --port)
+.venv/bin/python -m predictive_keyboard.cli serve      # run the API and web UI (--host --port)
 ```
 
 ## Testing
@@ -311,14 +311,14 @@ Every knob is an environment variable (see `predictive_keyboard/config.py`):
 | Variable | Default | Purpose |
 |---|---|---|
 | `PK_DATA_PATH` | `data/sherlock-holm.es_stories_plain-text_advs.txt` | Training corpus |
-| `PK_EPOCHS` / `PK_BATCH_SIZE` / `PK_LR` | `6` / `256` / `0.002` | Training hyper-parameters |
+| `PK_EPOCHS` / `PK_BATCH_SIZE` / `PK_LR` | `6` / `256` / `0.002` | Training hyperparameters |
 | `PK_EMBED_DIM` / `PK_HIDDEN_DIM` | `64` / `128` | Model dimensions |
 | `PK_PORT` / `PK_HOST` | `8000` / `0.0.0.0` | Serving address |
 | `PK_CACHE_SIZE` | `2048` | LRU prediction cache entries |
 | `PK_BATCH_WINDOW_MS` / `PK_MAX_BATCH` | `20` / `64` | Micro-batching window and batch cap |
-| `PK_DRIFT_THRESHOLD` / `PK_DRIFT_WINDOW` | `0.35` / `4000` | Drift alert threshold / window (tokens) |
+| `PK_DRIFT_THRESHOLD` / `PK_DRIFT_WINDOW` | `0.35` / `4000` | Drift alert threshold and window size (tokens) |
 | `PK_RETRAIN_COOLDOWN` | `300` | Minimum seconds between retrains |
-| `PK_AUTO_RETRAIN` | `0` | Set to `1` to auto-retrain when drift trips |
+| `PK_AUTO_RETRAIN` | `0` | Set to `1` to retrain automatically when drift exceeds the threshold |
 
 ## Project structure
 
@@ -326,8 +326,8 @@ Every knob is an environment variable (see `predictive_keyboard/config.py`):
 predictive_keyboard/
 ├── tokenizer.py        Treebank-style regex tokenizer (word_tokenize-compatible, no downloads)
 ├── features.py         FeatureStore — shared train/serve feature pipeline
-├── dataset.py          Sliding-window sequences + data loaders
-├── model.py            LSTM (tutorial architecture) + top-k inference
+├── dataset.py          Sliding-window sequences and data loaders
+├── model.py            LSTM (tutorial architecture) and top-k inference
 ├── train.py            Training, evaluation, registration
 ├── registry.py         Model registry (versions, active/candidate pointers)
 ├── cli.py              prepare · train · evaluate · suggest · retrain · serve
@@ -335,26 +335,27 @@ predictive_keyboard/
 │   ├── app.py          FastAPI app (suggest, feedback, metrics, experiment, retrain)
 │   ├── batching.py     Request micro-batcher
 │   ├── cache.py        LRU prediction cache
-│   └── ab.py           A/B + shadow experiment control
+│   └── ab.py           A/B and shadow experiment control
 └── monitoring/
     ├── metrics.py      Metrics store (timelines, percentiles, events)
     ├── drift.py        Jensen-Shannon drift detector
     └── retrain.py      Continuous learning loop
-web/                    Keyboard UI + live dashboard (vanilla JS, zero CDN dependencies)
-scripts/                Corpus download + end-to-end demo
+web/                    Keyboard UI and live dashboard (vanilla JS, zero CDN dependencies)
+scripts/                Corpus download and end-to-end demo
 tests/                  Pytest suite (41 tests)
 data/                   Sherlock Holmes corpus (public domain)
 docs/images/            README screenshots (real captures of the running app)
 ```
 
-## Dataset & credits
+## Dataset and credits
 
-- **Corpus** — *The Adventures of Sherlock Holmes* by Arthur Conan Doyle (public domain): the
-  same `sherlock-holm.es/stories/plain-text/advs.txt` file the original tutorial trains on
-  (~128k tokens, 7.9k-word vocabulary). `scripts/download_data.py` fetches it from the source or
-  a GitHub mirror and is committed here so the project is reproducible offline.
-- **Model + system design** — inspired by the PyTorch predictive-keyboard tutorial and the
+- **Corpus** — *The Adventures of Sherlock Holmes* by Arthur Conan Doyle (public domain). This
+  is the same `sherlock-holm.es/stories/plain-text/advs.txt` file the original tutorial trains
+  on: about 128K tokens and a 7.9K-word vocabulary. The corpus is committed to this repository,
+  and `scripts/download_data.py` can re-fetch it from the original source or a GitHub mirror, so
+  training is reproducible offline.
+- **Model and system design** — inspired by the PyTorch predictive-keyboard tutorial and the
   *Machine Learning System Design Blueprint* (feature stores, model serving, online/offline
-  architecture, drift-triggered retraining, shadow deployments).
+  architecture, drift-triggered retraining, and shadow deployments).
 - **Tokenizer** — a Treebank-style regex tokenizer that matches `nltk.word_tokenize` for this
-  corpus without requiring punkt data downloads — identical behaviour in training and serving.
+  corpus without requiring Punkt data downloads (identical behavior in training and serving).
