@@ -90,14 +90,13 @@ class RetrainController:
             version = result["version"]
             self.set_candidate_fn(version)
             exp = self.experiment
+            # the freshly trained model always becomes the experiment candidate;
+            # if nothing is running yet, open a shadow experiment automatically
+            exp.candidate_version = version
             if exp.mode == "off":
                 exp.mode = "shadow"
-                exp.candidate_version = version
                 exp.name = f"auto-{version}"
-                save_experiment(exp, self.experiment_path)
-            elif exp.candidate_version is None:
-                exp.candidate_version = version
-                save_experiment(exp, self.experiment_path)
+            save_experiment(exp, self.experiment_path)
             self.last_result = {
                 "ok": True,
                 "reason": reason,

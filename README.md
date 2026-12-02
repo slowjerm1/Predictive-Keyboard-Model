@@ -114,10 +114,10 @@ reports top-3 agreement.
 .venv/bin/python -m pytest tests/ -q
 ```
 
-35 tests cover tokenization (incl. Treebank-style contractions), the feature
+The suite covers tokenization (incl. Treebank-style contractions), the feature
 store round-trip, sliding-window datasets, the LSTM, the registry lifecycle,
-drift math, LRU/micro-batching, and the full serving flow (cache hits, A/B
-routing, shadow mode, feedback, pages).
+drift math, LRU/micro-batching, the retraining controller, and the full serving
+flow (cache hits, A/B routing, shadow mode, feedback, pages).
 
 ## Project structure
 
