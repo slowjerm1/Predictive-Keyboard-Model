@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import threading
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import torch
@@ -190,7 +191,28 @@ class Predictor:
 
 
 predictor = Predictor()
-app = FastAPI(title="Predictive Keyboard Model", version="1.0.0")
+
+
+def _upkeep_loop() -> None:
+    """Persist metrics and (optionally) auto-retrain on drift."""
+    while True:
+        try:
+            predictor.metrics.persist(config.METRICS_PATH)
+            if config.AUTO_RETRAIN:
+                predictor.retrain.maybe_auto_trigger()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(5)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    threading.Thread(target=_upkeep_loop, daemon=True, name="metrics-upkeep").start()
+    predictor.metrics.record_event("system", "prediction service started")
+    yield
+
+
+app = FastAPI(title="Predictive Keyboard Model", version="1.0.0", lifespan=lifespan)
 
 
 # ------------------------------------------------------------- endpoints
@@ -316,23 +338,6 @@ def dashboard():
 
 
 app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
-
-
-# ------------------------------------------------------------- background upkeep
-@app.on_event("startup")
-def startup() -> None:
-    def upkeep():
-        while True:
-            try:
-                predictor.metrics.persist(config.METRICS_PATH)
-                if config.AUTO_RETRAIN:
-                    predictor.retrain.maybe_auto_trigger()
-            except Exception:  # noqa: BLE001
-                pass
-            time.sleep(5)
-
-    threading.Thread(target=upkeep, daemon=True, name="metrics-upkeep").start()
-    predictor.metrics.record_event("system", "prediction service started")
 
 
 def main() -> None:  # pragma: no cover - manual entrypoint
