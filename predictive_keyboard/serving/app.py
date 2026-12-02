@@ -107,9 +107,11 @@ class Predictor:
         self.cache.clear()  # new model -> old predictions are stale
 
     def _train_new_version(self) -> dict:
-        # fresh seed each retrain so the candidate is a genuinely new model
+        # fresh seed each retrain so the candidate is a genuinely new model;
+        # share the registry instance so the new version is visible immediately
         return run_training(
             seed=int(time.time()) % (2**31),
+            registry=self.registry,
             log=lambda *a, **k: self.metrics.record_event("train", " ".join(str(x) for x in a)),
         )
 

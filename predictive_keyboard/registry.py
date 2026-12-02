@@ -36,6 +36,15 @@ class ModelRegistry:
     def _save_manifest(self) -> None:
         (self.root / MANIFEST).write_text(json.dumps(self._manifest, indent=2), encoding="utf-8")
 
+    def _sync(self) -> None:
+        """Re-read the manifest from disk.
+
+        Training jobs may run in another thread/process and register versions
+        after this instance loaded its copy -- the on-disk manifest is the
+        source of truth.
+        """
+        self._manifest = self._load_manifest()
+
     # ------------------------------------------------------------- write
     def next_version_name(self) -> str:
         existing = [int(v[1:]) for v in self._manifest["versions"] if v.startswith("v") and v[1:].isdigit()]
@@ -43,6 +52,7 @@ class ModelRegistry:
 
     def save_version(self, model: PredictiveKeyboard, meta: dict, name: str | None = None) -> str:
         with self._lock:
+            self._sync()
             name = name or self.next_version_name()
             vdir = self.root / name
             vdir.mkdir(parents=True, exist_ok=True)
@@ -70,6 +80,7 @@ class ModelRegistry:
     # ------------------------------------------------------------- pointers
     def activate(self, name: str) -> None:
         with self._lock:
+            self._sync()
             if name not in self._manifest["versions"]:
                 raise KeyError(f"unknown model version: {name}")
             self._manifest["active_version"] = name
@@ -79,29 +90,38 @@ class ModelRegistry:
 
     def set_candidate(self, name: str | None) -> None:
         with self._lock:
+            self._sync()
             if name is not None and name not in self._manifest["versions"]:
                 raise KeyError(f"unknown model version: {name}")
             self._manifest["candidate_version"] = name
             self._save_manifest()
 
     def get_active_version(self) -> str | None:
-        return self._manifest.get("active_version")
+        with self._lock:
+            self._sync()
+            return self._manifest.get("active_version")
 
     def get_candidate_version(self) -> str | None:
-        return self._manifest.get("candidate_version")
+        with self._lock:
+            self._sync()
+            return self._manifest.get("candidate_version")
 
     # ------------------------------------------------------------- read
     def list_versions(self) -> dict:
-        return dict(self._manifest["versions"])
+        with self._lock:
+            self._sync()
+            return dict(self._manifest["versions"])
 
     def status(self) -> dict:
-        out = {}
-        for name in self._manifest["versions"]:
-            role = "active" if name == self._manifest["active_version"] else (
-                "candidate" if name == self._manifest.get("candidate_version") else "archived"
-            )
-            out[name] = {**self._manifest["versions"][name], "role": role}
-        return out
+        with self._lock:
+            self._sync()
+            out = {}
+            for name in self._manifest["versions"]:
+                role = "active" if name == self._manifest["active_version"] else (
+                    "candidate" if name == self._manifest.get("candidate_version") else "archived"
+                )
+                out[name] = {**self._manifest["versions"][name], "role": role}
+            return out
 
     def version_dir(self, name: str) -> Path:
         return self.root / name
