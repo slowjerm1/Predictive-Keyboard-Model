@@ -13,6 +13,7 @@
 
   let timer = null;
   let inflight = 0;
+  let currentVersion = "—";
 
   function setChips(suggestions) {
     chips.forEach((chip, i) => {
@@ -45,13 +46,18 @@
       if (!res.ok) throw new Error("suggest failed");
       const data = await res.json();
       setChips(data.suggestions);
-      badges.model.textContent = `model: ${data.version}`;
-      badges.arm.textContent = `arm: ${data.arm}${data.shadow ? " · shadow: " + data.shadow.top3.map((s) => s.word).join(",") : ""}`;
-      badges.latency.textContent = `latency: ${data.latency_ms.toFixed(1)} ms`;
-      badges.cache.textContent = `cache: ${data.cached ? "hit" : "miss"}`;
+      currentVersion = data.version;
+      badges.model.textContent = `Model: ${data.version}`;
+      badges.arm.textContent =
+        `Arm: ${data.arm}` +
+        (data.shadow
+          ? ` · Shadow (${data.shadow.version}): ${data.shadow.top3.map((s) => s.word).join(", ")}`
+          : "");
+      badges.latency.textContent = `Latency: ${data.latency_ms.toFixed(1)} ms`;
+      badges.cache.textContent = `Cache: ${data.cached ? "hit" : "miss"}`;
       badges.cache.className = "badge " + (data.cached ? "ok" : "");
     } catch (err) {
-      badges.model.textContent = "model: error";
+      badges.model.textContent = "Model: error";
     } finally {
       inflight--;
     }
@@ -61,7 +67,7 @@
     try {
       const res = await fetch("/api/drift");
       const d = await res.json();
-      badges.drift.textContent = `drift JS: ${d.score.toFixed(3)} ${d.drifted ? "(DRIFTED)" : ""}`;
+      badges.drift.textContent = `Drift (JS): ${d.score.toFixed(3)} · ${d.drifted ? "DRIFTED" : "OK"}`;
       badges.drift.className = "badge drift " + (d.drifted ? "bad" : "ok");
     } catch (e) { /* ignore */ }
   }
@@ -79,7 +85,7 @@
       fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ context: ta.value, word, version: badges.model.textContent.replace("model: ", "") }),
+        body: JSON.stringify({ context: ta.value, word, version: currentVersion }),
       }).catch(() => {});
       fetchSuggestions();
       ta.focus();

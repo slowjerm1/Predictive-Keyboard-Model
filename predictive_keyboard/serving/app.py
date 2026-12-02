@@ -302,7 +302,7 @@ def set_experiment(update: ExperimentUpdate):
     save_experiment(exp, config.EXPERIMENT_PATH)
     predictor.metrics.record_event(
         "experiment",
-        f"experiment updated: mode={exp.mode} traffic={exp.candidate_traffic} candidate={exp.candidate_version}",
+        f"experiment updated: mode={exp.mode}, traffic={exp.candidate_traffic:.0%}, candidate={exp.candidate_version}",
     )
     return exp.__dict__
 
