@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ML System Dashboard · Predictive Keyboard</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">📊</span>
+      <div>
+        <h1>Live ML System Dashboard</h1>
+        <p class="tagline">requests · latency · cache · drift · A/B experiments · retraining</p>
+      </div>
+    </div>
+    <nav>
+      <a class="nav-link" href="/">← Keyboard</a>
+    </nav>
+  </header>
+
+  <main class="wrap" style="width:min(1100px,94vw)">
+    <section class="dash-grid" id="stats">
+      <div class="stat"><div class="k">Requests</div><div class="v" id="st-requests">–</div><div class="s" id="st-uptime">–</div></div>
+      <div class="stat"><div class="k">Latency p50 / p95</div><div class="v" id="st-latency">–</div><div class="s" id="st-latency-mean">–</div></div>
+      <div class="stat"><div class="k">Cache hit rate</div><div class="v" id="st-cache">–</div><div class="s" id="st-cache-size">–</div></div>
+      <div class="stat"><div class="k">Drift (JS)</div><div class="v" id="st-drift">–</div><div class="s" id="st-drift-state">–</div></div>
+      <div class="stat"><div class="k">Active model</div><div class="v" id="st-model">–</div><div class="s" id="st-candidate">–</div></div>
+      <div class="stat"><div class="k">Experiment</div><div class="v" id="st-exp">–</div><div class="s" id="st-exp-sub">–</div></div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <h3>Requests per minute</h3>
+        <canvas class="chart" id="chart-requests"></canvas>
+      </div>
+      <div class="panel">
+        <h3>Avg latency per minute (ms)</h3>
+        <canvas class="chart" id="chart-latency"></canvas>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <h3>Drift (Jensen-Shannon vs training distribution)</h3>
+        <canvas class="chart" id="chart-drift"></canvas>
+      </div>
+      <div class="panel">
+        <h3>A/B comparison</h3>
+        <canvas class="chart" id="chart-ab"></canvas>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <h3>Training loss curve (registered versions)</h3>
+        <canvas class="chart" id="chart-loss"></canvas>
+      </div>
+      <div class="panel">
+        <h3>Experiment control</h3>
+        <div class="controls" style="margin-bottom:0.8rem">
+          <label class="k" style="color:var(--muted);font-size:0.78rem">Mode</label>
+          <select id="exp-mode">
+            <option value="off">off (control only)</option>
+            <option value="shadow">shadow</option>
+            <option value="ab">ab</option>
+          </select>
+          <label style="color:var(--muted);font-size:0.78rem">Candidate traffic</label>
+          <input type="range" id="exp-traffic" min="0" max="100" value="30" />
+          <span id="exp-traffic-val" class="mono">30%</span>
+          <button class="btn" id="exp-apply">Apply</button>
+        </div>
+        <div class="controls">
+          <button class="btn secondary" id="btn-retrain">Trigger retrain</button>
+          <span class="mono" id="retrain-status">idle</span>
+        </div>
+        <h3 style="margin-top:1.1rem">Recent system events</h3>
+        <table><tbody id="events-table"></tbody></table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>Model registry</h3>
+      <table>
+        <thead><tr><th>Version</th><th>Role</th><th>Created</th><th>Val loss</th><th>Top-3 acc</th><th>Params</th><th>Actions</th></tr></thead>
+        <tbody id="models-table"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h3>Recent predictions</h3>
+      <table>
+        <thead><tr><th>Time</th><th>Context</th><th>Top-3</th><th>Version</th><th>Arm</th><th>Latency</th><th>Cache</th></tr></thead>
+        <tbody id="suggestions-table"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>
