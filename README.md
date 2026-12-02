@@ -2,7 +2,7 @@
 
 # Predictive Keyboard Model
 
-**A production-style LSTM next-word prediction system — from raw text to shadow deployments.**
+**A production-style LSTM next-word prediction system: from raw text to shadow deployments.**
 
 ![Tests](https://img.shields.io/badge/tests-41%20passed-brightgreen)
 ![Python](https://img.shields.io/badge/python-3.11-blue)
@@ -15,14 +15,14 @@
 
 ---
 
-Type a few words and the model suggests the next three — like a smartphone keyboard. But this
+Type a few words, and the model suggests the next three, just like a smartphone keyboard. But this
 repository is more than a model: it wraps the classic **PyTorch LSTM tutorial** in the production
-infrastructure described in the *Machine Learning System Design Blueprint* — a shared feature
+infrastructure described in the *Machine Learning System Design Blueprint*: a shared feature
 store, a model registry, batched and cached serving, A/B testing, shadow deployments, drift
 detection with a retraining loop, and a live metrics dashboard.
 
 > *"The model is just 5% of the system. The real challenge? Building the infrastructure that
-> keeps it alive."* — and that is exactly what this project demonstrates.
+> keeps it alive."* That is exactly what this project demonstrates.
 
 ## Table of contents
 
@@ -43,18 +43,18 @@ detection with a retraining loop, and a live metrics dashboard.
 
 ```mermaid
 flowchart TB
-    subgraph offline["Offline — training pipeline"]
+    subgraph offline["Offline: training pipeline"]
         corpus[("Sherlock Holmes corpus<br/>(about 128K tokens)")]
         prep["Tokenize and sliding windows<br/>(3 context words → next word)"]
         registry[("Model Registry<br/>v1 · v2 · v3 · v4")]
         corpus --> prep
     end
 
-    subgraph fs["Feature Store — single source of truth"]
+    subgraph fs["Feature Store: single source of truth"]
         fstore["Vocabulary, encoding,<br/>training distribution"]
     end
 
-    subgraph online["Online — inference service"]
+    subgraph online["Online: inference service"]
         ui["Web keyboard UI"]
         api["FastAPI /api/suggest"]
         batch["Micro-batcher"]
@@ -104,7 +104,7 @@ flowchart LR
 | **Training pipeline** | Tokenize → vocabulary → sliding windows → LSTM, with batching, gradient clipping, validation split | `train.py`, `dataset.py` |
 | **Model registry** | Immutable versions with metrics and history; `active` and `candidate` slots; disk manifest as source of truth | `registry.py` |
 | **Request batching** | Concurrent requests merged into one forward pass (micro-batching) | `serving/batching.py` |
-| **Intelligent caching** | LRU cache of popular contexts — often sub-millisecond responses | `serving/cache.py` |
+| **Intelligent caching** | LRU cache of popular contexts, often with sub-millisecond responses | `serving/cache.py` |
 | **A/B testing** | Deterministic hashed traffic splits between model versions, CTR tracking | `serving/ab.py` |
 | **Shadow deployments** | Candidate predicts alongside control; top-1 agreement measured before any user impact | `serving/app.py` |
 | **Drift detection** | Jensen-Shannon divergence between live and training word distributions | `monitoring/drift.py` |
@@ -146,7 +146,7 @@ python scripts/download_data.py                                  # fetch corpus
 The architecture is the tutorial's, unchanged: `Embedding(64) → LSTM(128) → Linear(vocab)`,
 predicting the next word from the previous **three** lowercased words (1.6M parameters).
 
-What *did* change is the training loop. The original tutorial loop diverges — its loss rises
+What *did* change is the training loop. The original tutorial loop diverges: its loss rises
 every epoch (batch size 1 and a learning rate of 0.005). This pipeline uses mini-batches (256),
 Adam (2e-3), gradient clipping and a held-out validation split. Training the full corpus takes
 about 2 minutes per run on 2 CPU cores:
@@ -171,43 +171,43 @@ Top-3 predictions (from the live service, model v1):
 
 ## Inside the ML system
 
-### Feature store — no training/serving skew
+### Feature store: no training/serving skew
 
 `FeatureStore` owns the vocabulary, the encoding and the token distribution. Training and
 inference both call `context_features(text)`, so the model at serving time sees *exactly* what
-it saw during training — the fix Amazon adopted after feature drift cost them accuracy.
+it saw during training: the fix Amazon adopted after feature drift cost them accuracy.
 
 ### Model registry and versioning
 
 Every training run lands as an immutable version (`artifacts/registry/vN/`) with its metrics,
 hyperparameters and per-epoch history. The registry keeps two pointers:
 
-- **active** — the version serving users;
-- **candidate** — the version under evaluation in shadow/A-B mode.
+- **active**: the version serving users;
+- **candidate**: the version under evaluation in shadow/A-B mode.
 
 The on-disk manifest is the source of truth (registry instances re-sync on every operation), so
 training jobs running in other threads or processes never leave serving with stale state.
 
-### Serving — batching and caching
+### Serving: batching and caching
 
 Two classic "beyond REST" patterns from the blueprint:
 
-- **Micro-batching** — requests arriving within 20 ms of each other are merged into a single
+- **Micro-batching**: requests arriving within 20 ms of each other are merged into a single
   forward pass (up to 64 at a time), amortizing framework overhead under load.
-- **LRU cache** — repeated contexts skip the model entirely (cache hits show as *hit* in the
+- **LRU cache**: repeated contexts skip the model entirely (cache hits show as *hit* in the
   dashboard's prediction log and often respond in under 5 ms).
 
 ### A/B testing and shadow deployments
 
 The system supports the full risk-reduction ladder before any model reaches users:
 
-1. **Shadow mode** — the candidate predicts on every request *alongside* the control model, but
+1. **Shadow mode**: the candidate predicts on every request *alongside* the control model, but
    users only ever see control output. The dashboard tracks top-1 agreement (v1 vs. freshly
    retrained v4: about 67% on live traffic).
-2. **A/B mode** — a hashed, deterministic share of traffic (`candidate_traffic`, e.g., 30%) is
+2. **A/B mode**: a hashed, deterministic share of traffic (`candidate_traffic`, e.g., 30%) is
    served by the candidate. Each accepted suggestion feeds the per-version **CTR** so the two
    models can be compared on real engagement.
-3. **Promotion** — when you're convinced, `POST /api/models/{version}/activate` (or the
+3. **Promotion**: when you're convinced, `POST /api/models/{version}/activate` (or the
    dashboard button) makes the candidate the active model.
 
 A/B assignment hashes `request_id`, so a user stays in the same arm across requests.
@@ -215,12 +215,12 @@ A/B assignment hashes `request_id`, so a user stays in the same arm across reque
 ### Drift detection and retraining
 
 Live word statistics are compared against the training distribution using **Jensen-Shannon
-divergence** — bounded in $[0, \ln 2]$ and robust to support mismatch (raw KL divergence
-explodes when the live window hasn't yet observed a rare training word — we learned this the
+divergence**, bounded in $[0, \ln 2]$ and robust to support mismatch (raw KL divergence
+explodes when the live window hasn't yet observed a rare training word, as we learned the
 hard way; see `monitoring/drift.py` for the full reasoning).
 
-When JS divergence crosses the threshold (default `0.35`), the retraining loop — or a click on
-**Trigger retrain** — trains a fresh model and registers it as the experiment's candidate:
+When JS divergence crosses the threshold (default `0.35`), the retraining loop, or a click on
+**Trigger retrain**, trains a fresh model and registers it as the experiment's candidate:
 
 ```
 POST /api/retrain            →  {"started": true, "reason": "manual (API)"}
@@ -236,16 +236,16 @@ GET  /api/retrain/status     →  {"running": false,
 
 Everything the blueprint demands from "a live dashboard tracking all metrics", in one page:
 
-- **Stat cards** — total requests, latency p50/p95, cache hit rate, drift score with threshold
+- **Stat cards**: total requests, latency p50/p95, cache hit rate, drift score with threshold
   state, active model and candidate, experiment mode and traffic split.
-- **Requests per minute** and **average latency per minute** — volume and performance over time.
-- **Drift chart** — Jensen-Shannon divergence against the training distribution, with the
+- **Requests per minute** and **average latency per minute**: volume and performance over time.
+- **Drift chart**: Jensen-Shannon divergence against the training distribution, with the
   retraining threshold drawn as a red line.
-- **A/B comparison** — requests vs. accepted suggestions per model version.
-- **Validation loss** — training curves for every registered version, straight from the registry.
-- **Experiment control** — switch between `Off`, `Shadow` and `A/B`, set candidate traffic, or
+- **A/B comparison**: requests vs. accepted suggestions per model version.
+- **Validation loss**: training curves for every registered version, straight from the registry.
+- **Experiment control**: switch between `Off`, `Shadow` and `A/B`, set candidate traffic, or
   trigger a retrain without leaving the page.
-- **Model registry and prediction log** — every version with its metrics, and a live feed of
+- **Model registry and prediction log**: every version with its metrics, and a live feed of
   predictions showing context, top-3 suggestions, serving version, arm, latency and cache state.
 
 ## API reference
@@ -301,7 +301,7 @@ $ curl "http://localhost:8000/api/suggest?context=holmes%20looked%20at%20the"
 The suite covers tokenization (Treebank-style contractions like `don't → do + n't`), the feature
 store round-trip, sliding-window datasets, the LSTM, the registry lifecycle (including stale
 multi-writer sync), drift math (boundedness, window eviction), LRU caching, micro-batching, the
-retraining controller, and the full serving flow — cache hits, deterministic A/B routing, shadow
+retraining controller, and the full serving flow: cache hits, deterministic A/B routing, shadow
 mode, feedback, and page rendering.
 
 ## Configuration
@@ -325,7 +325,7 @@ Every knob is an environment variable (see `predictive_keyboard/config.py`):
 ```
 predictive_keyboard/
 ├── tokenizer.py        Treebank-style regex tokenizer (word_tokenize-compatible, no downloads)
-├── features.py         FeatureStore — shared train/serve feature pipeline
+├── features.py         FeatureStore (shared train/serve feature pipeline)
 ├── dataset.py          Sliding-window sequences and data loaders
 ├── model.py            LSTM (tutorial architecture) and top-k inference
 ├── train.py            Training, evaluation, registration
@@ -349,13 +349,13 @@ docs/images/            README screenshots (real captures of the running app)
 
 ## Dataset and credits
 
-- **Corpus** — *The Adventures of Sherlock Holmes* by Arthur Conan Doyle (public domain). This
+- **Corpus**: *The Adventures of Sherlock Holmes* by Arthur Conan Doyle (public domain). This
   is the same `sherlock-holm.es/stories/plain-text/advs.txt` file the original tutorial trains
   on: about 128K tokens and a 7.9K-word vocabulary. The corpus is committed to this repository,
   and `scripts/download_data.py` can re-fetch it from the original source or a GitHub mirror, so
   training is reproducible offline.
-- **Model and system design** — inspired by the PyTorch predictive-keyboard tutorial and the
+- **Model and system design**: inspired by the PyTorch predictive-keyboard tutorial and the
   *Machine Learning System Design Blueprint* (feature stores, model serving, online/offline
   architecture, drift-triggered retraining, and shadow deployments).
-- **Tokenizer** — a Treebank-style regex tokenizer that matches `nltk.word_tokenize` for this
+- **Tokenizer**: a Treebank-style regex tokenizer that matches `nltk.word_tokenize` for this
   corpus without requiring Punkt data downloads (identical behavior in training and serving).
