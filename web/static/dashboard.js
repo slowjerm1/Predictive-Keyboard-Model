@@ -92,28 +92,28 @@
 
   function render(m) {
     $("st-requests").textContent = m.requests_total.toLocaleString();
-    $("st-uptime").textContent = `uptime ${Math.round(m.uptime_seconds / 60)} min · ${m.errors} errors`;
+    $("st-uptime").textContent = `Up ${Math.round(m.uptime_seconds / 60)} min · ${m.errors} error${m.errors === 1 ? "" : "s"}`;
     $("st-latency").textContent = `${m.latency_ms.p50} / ${m.latency_ms.p95} ms`;
-    $("st-latency-mean").textContent = `mean ${m.latency_ms.mean} ms · p99 ${m.latency_ms.p99} ms`;
+    $("st-latency-mean").textContent = `Mean: ${m.latency_ms.mean} ms · p99: ${m.latency_ms.p99} ms`;
     $("st-cache").textContent = `${(m.cache.hit_rate * 100).toFixed(1)}%`;
     $("st-cache-size").textContent = `${m.cache.hits} hits / ${m.cache.misses} misses · ${m.cache.size} cached`;
     $("st-drift").textContent = m.drift.score.toFixed(4);
     $("st-drift-state").textContent = m.drift.drifted
-      ? `ABOVE threshold ${m.drift.threshold} — retrain soon`
-      : `below threshold ${m.drift.threshold} · window ${m.drift.window_tokens} tokens`;
+      ? `Above threshold (${m.drift.threshold}) — retraining recommended`
+      : `Below threshold (${m.drift.threshold}) · window: ${m.drift.window_tokens} tokens`;
     $("st-drift").style.color = m.drift.drifted ? "var(--bad)" : "var(--good)";
 
     const active = Object.entries(m.models).find(([, v]) => v.role === "active");
     const cand = Object.entries(m.models).find(([, v]) => v.role === "candidate");
-    $("st-model").textContent = active ? active[0] : "–";
-    $("st-candidate").textContent = cand ? `candidate: ${cand[0]}` : "no candidate";
-    $("st-exp").textContent = m.experiment.mode;
+    $("st-model").textContent = active ? active[0] : "—";
+    $("st-candidate").textContent = cand ? `Candidate: ${cand[0]}` : "No candidate";
+    $("st-exp").textContent = m.experiment.mode === "ab" ? "A/B" : m.experiment.mode.charAt(0).toUpperCase() + m.experiment.mode.slice(1);
     $("st-exp-sub").textContent =
       (m.experiment.candidate_version != null
         ? `${Math.round(m.experiment.candidate_traffic * 100)}% → ${m.experiment.candidate_version}`
-        : "no candidate version") +
+        : "No candidate version") +
       (m.shadow.top1_agreement != null
-        ? ` · shadow top-1 agreement ${(m.shadow.top1_agreement * 100).toFixed(0)}%`
+        ? ` · shadow top-1 agreement: ${(m.shadow.top1_agreement * 100).toFixed(0)}%`
         : "");
 
     // charts
@@ -146,11 +146,16 @@
         data: (info.history || []).map((h) => h.val_loss ?? h.train_loss),
       }))
       .filter((s) => s.data.length);
-    if (lossSeries.length) lineChart($("chart-loss"), lossSeries);
-    else {
+    if (lossSeries.length) {
+      const vals = lossSeries.flatMap((s) => s.data);
+      lineChart($("chart-loss"), lossSeries, {
+        min: Math.min(...vals) - 0.15,
+        max: Math.max(...vals) + 0.15,
+      });
+    } else {
       const { ctx, w, h } = setupCanvas($("chart-loss"));
       ctx.fillStyle = "#93a0b8";
-      ctx.fillText("no training history", 10, h / 2);
+      ctx.fillText("No training history yet.", 10, h / 2);
     }
 
     // models table
@@ -163,10 +168,10 @@
           <td>${new Date(v.created_at).toLocaleString()}</td>
           <td>${metrics.val_loss ?? "–"}</td>
           <td>${metrics.top3_accuracy != null ? (metrics.top3_accuracy * 100).toFixed(1) + "%" : "–"}</td>
-          <td class="mono">${(v.metrics && v.parameters) || "–"}</td>
+          <td class="mono">${v.parameters ? v.parameters.toLocaleString() : "–"}</td>
           <td>
-            ${v.role !== "active" ? `<button class="btn secondary" data-activate="${name}">activate</button>` : ""}
-            ${v.role !== "candidate" ? `<button class="btn secondary" data-candidate="${name}">candidate</button>` : ""}
+            ${v.role !== "active" ? `<button class="btn secondary" data-activate="${name}">Activate</button>` : ""}
+            ${v.role !== "candidate" ? `<button class="btn secondary" data-candidate="${name}">Make candidate</button>` : ""}
           </td>
         </tr>`;
       })
@@ -203,10 +208,10 @@
     // retrain status
     const rs = m.retrain;
     $("retrain-status").textContent = rs.running
-      ? "retraining in progress ..."
+      ? "Retraining in progress…"
       : rs.last_result
-        ? `last: ${rs.last_result.ok ? "ok → " + rs.last_result.version : "failed"} (${rs.last_result.seconds}s)`
-        : "idle";
+        ? `Last run: ${rs.last_result.ok ? "ok → " + rs.last_result.version : "failed"} (${rs.last_result.seconds} s)`
+        : "Idle";
 
     // experiment controls reflect server state
     $("exp-mode").value = m.experiment.mode;

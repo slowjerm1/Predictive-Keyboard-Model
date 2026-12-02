@@ -71,6 +71,7 @@ def train(
     feature_store_dir: Path | str = config.FEATURE_STORE_DIR,
     version_name: str | None = None,
     seed: int | None = None,
+    registry: ModelRegistry | None = None,
     log=print,
 ) -> dict:
     """Run the full pipeline: features -> dataset -> train -> evaluate -> register."""
@@ -129,7 +130,7 @@ def train(
     for prompt, sugg in samples.items():
         log(f"[train]   '{prompt}' -> {[w for w, _ in sugg]}")
 
-    registry = ModelRegistry(registry_dir)
+    registry = registry or ModelRegistry(registry_dir)
     name = registry.save_version(
         model,
         meta={

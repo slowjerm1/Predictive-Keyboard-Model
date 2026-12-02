@@ -156,12 +156,15 @@ class MetricsStore:
         data = json.loads(path.read_text(encoding="utf-8"))
         with self._lock:
             self.requests_total = data.get("requests_total", 0)
-            self.requests_by_version = data.get("per_version", {}) and {
-                v: d["requests"] for v, d in data["per_version"].items()
+            self.requests_by_version = {
+                v: d["requests"] for v, d in data.get("per_version", {}).items()
             }
             self.accepts_by_version = {
                 v: d["accepts"] for v, d in data.get("per_version", {}).items()
             }
+            self.shadow_runs = data.get("shadow", {}).get("runs", 0)
+            agree = data.get("shadow", {}).get("top1_agreement")
+            self.shadow_agreements = round(agree * self.shadow_runs) if agree is not None else 0
             self.errors = data.get("errors", 0)
             self.latencies_ms.extend(
                 [row["avg"] for row in data.get("latency_timeline", [])]
@@ -169,3 +172,6 @@ class MetricsStore:
             self.requests_timeline.extend(data.get("requests_timeline", []))
             self.latency_timeline.extend(data.get("latency_timeline", []))
             self.drift_timeline.extend(data.get("drift_timeline", []))
+            # snapshot lists are newest-first, matching appendleft() semantics
+            self.recent_suggestions.extend(data.get("recent_suggestions", []))
+            self.events.extend(data.get("events", []))

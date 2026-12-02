@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import threading
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import torch
@@ -106,9 +107,11 @@ class Predictor:
         self.cache.clear()  # new model -> old predictions are stale
 
     def _train_new_version(self) -> dict:
-        # fresh seed each retrain so the candidate is a genuinely new model
+        # fresh seed each retrain so the candidate is a genuinely new model;
+        # share the registry instance so the new version is visible immediately
         return run_training(
             seed=int(time.time()) % (2**31),
+            registry=self.registry,
             log=lambda *a, **k: self.metrics.record_event("train", " ".join(str(x) for x in a)),
         )
 
@@ -190,7 +193,28 @@ class Predictor:
 
 
 predictor = Predictor()
-app = FastAPI(title="Predictive Keyboard Model", version="1.0.0")
+
+
+def _upkeep_loop() -> None:
+    """Persist metrics and (optionally) auto-retrain on drift."""
+    while True:
+        try:
+            predictor.metrics.persist(config.METRICS_PATH)
+            if config.AUTO_RETRAIN:
+                predictor.retrain.maybe_auto_trigger()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(5)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    threading.Thread(target=_upkeep_loop, daemon=True, name="metrics-upkeep").start()
+    predictor.metrics.record_event("system", "prediction service started")
+    yield
+
+
+app = FastAPI(title="Predictive Keyboard Model", version="1.0.0", lifespan=lifespan)
 
 
 # ------------------------------------------------------------- endpoints
@@ -278,7 +302,7 @@ def set_experiment(update: ExperimentUpdate):
     save_experiment(exp, config.EXPERIMENT_PATH)
     predictor.metrics.record_event(
         "experiment",
-        f"experiment updated: mode={exp.mode} traffic={exp.candidate_traffic} candidate={exp.candidate_version}",
+        f"experiment updated: mode={exp.mode}, traffic={exp.candidate_traffic:.0%}, candidate={exp.candidate_version}",
     )
     return exp.__dict__
 
@@ -316,23 +340,6 @@ def dashboard():
 
 
 app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
-
-
-# ------------------------------------------------------------- background upkeep
-@app.on_event("startup")
-def startup() -> None:
-    def upkeep():
-        while True:
-            try:
-                predictor.metrics.persist(config.METRICS_PATH)
-                if config.AUTO_RETRAIN:
-                    predictor.retrain.maybe_auto_trigger()
-            except Exception:  # noqa: BLE001
-                pass
-            time.sleep(5)
-
-    threading.Thread(target=upkeep, daemon=True, name="metrics-upkeep").start()
-    predictor.metrics.record_event("system", "prediction service started")
 
 
 def main() -> None:  # pragma: no cover - manual entrypoint
