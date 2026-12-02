@@ -39,7 +39,7 @@ def cmd_train(args) -> None:
 
 
 def cmd_evaluate(args) -> None:
-    from .dataset import encode_dataset, make_loaders, train_val_split
+    from torch.utils.data import DataLoader, TensorDataset
 
     registry = ModelRegistry(config.REGISTRY_DIR)
     name = args.version or registry.get_active_version()
@@ -48,7 +48,7 @@ def cmd_evaluate(args) -> None:
     tokens, _ = load_tokens(args.data)
     X, y = encode_dataset(tokens, store.word2idx)
     _, (X_val, y_val) = train_val_split(X, y)
-    _, val_loader = make_loaders(X_val[:1], y_val[:1], X_val, y_val, batch_size=256)
+    val_loader = DataLoader(TensorDataset(X_val, y_val), batch_size=256)
     print(json.dumps({"version": name, **evaluate(model, val_loader)}, indent=2))
 
 

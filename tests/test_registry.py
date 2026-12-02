@@ -40,3 +40,19 @@ def test_unknown_version(tmp_path):
         reg.activate("v99")
     with pytest.raises(FileNotFoundError):
         reg.load_model("v99")
+
+
+def test_stale_instance_sees_versions_from_other_instances(tmp_path):
+    """A registry loaded earlier must observe versions registered later by
+    another writer (e.g. a training job) -- the disk manifest is the truth."""
+    model = PredictiveKeyboard(vocab_size=10, embed_dim=4, hidden_dim=8)
+    reg_a = ModelRegistry(tmp_path / "registry")
+    reg_b = ModelRegistry(tmp_path / "registry")  # will go stale
+
+    v1 = reg_a.save_version(model, meta={})
+    v2 = reg_a.save_version(model, meta={})
+
+    assert v2 in reg_b.list_versions()          # b re-reads the manifest
+    reg_b.set_candidate(v2)                     # must not raise KeyError
+    assert reg_b.get_candidate_version() == v2
+    assert reg_b.status()[v1]["role"] == "active"

@@ -12,7 +12,7 @@
       <span class="logo">⌨</span>
       <div>
         <h1>Predictive Keyboard</h1>
-        <p class="tagline">LSTM next-word model · served with batching, caching &amp; A/B testing</p>
+        <p class="tagline">LSTM next-word model — served with batching, caching and A/B testing.</p>
       </div>
     </div>
     <nav>
@@ -22,8 +22,8 @@
 
   <main class="wrap">
     <section class="card composer">
-      <label for="context">Type a sentence (the model suggests the next word)</label>
-      <textarea id="context" rows="4" placeholder="so , are we really at ...">so , are we really at</textarea>
+      <label for="context">Start typing, and the model will suggest the next word.</label>
+      <textarea id="context" rows="4" placeholder="Start typing here…">so, are we really at</textarea>
 
       <div class="suggest-bar" id="suggest-bar">
         <button class="chip" data-word=""><span class="w">…</span></button>
@@ -32,21 +32,21 @@
       </div>
 
       <div class="meta-row">
-        <span class="badge" id="model-badge">model: –</span>
-        <span class="badge" id="arm-badge">arm: –</span>
-        <span class="badge" id="latency-badge">latency: –</span>
-        <span class="badge" id="cache-badge">cache: –</span>
-        <span class="badge drift" id="drift-badge">drift: –</span>
+        <span class="badge" id="model-badge">Model: —</span>
+        <span class="badge" id="arm-badge">Arm: —</span>
+        <span class="badge" id="latency-badge">Latency: —</span>
+        <span class="badge" id="cache-badge">Cache: —</span>
+        <span class="badge drift" id="drift-badge">Drift: —</span>
       </div>
     </section>
 
     <section class="card tips">
       <h2>How it works</h2>
       <ol>
-        <li>Your text is tokenized and encoded by the <strong>shared feature store</strong> (same code path as training).</li>
-        <li>The last 3 words feed the <strong>LSTM</strong>; the top-3 next words are returned.</li>
-        <li>Requests are <strong>micro-batched</strong> and <strong>cached</strong>; each response shows which model version served it.</li>
-        <li>Click a suggestion to insert it — that click is recorded as feedback (CTR feeds the A/B comparison).</li>
+        <li>Your text is tokenized and encoded by the <strong>shared feature store</strong> — the same code path used in training.</li>
+        <li>The last three words feed the <strong>LSTM</strong>, which returns the top three next-word candidates.</li>
+        <li>Requests are <strong>micro-batched</strong> and <strong>cached</strong>; every response shows which model version served it.</li>
+        <li>Click a suggestion to insert it. The click is recorded as feedback, and the acceptance rate feeds the A/B comparison.</li>
       </ol>
     </section>
   </main>
