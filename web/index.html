@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Predictive Keyboard</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">⌨</span>
+      <div>
+        <h1>Predictive Keyboard</h1>
+        <p class="tagline">LSTM next-word model — served with batching, caching and A/B testing.</p>
+      </div>
+    </div>
+    <nav>
+      <a class="nav-link" href="/dashboard">Live dashboard →</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="card composer">
+      <label for="context">Start typing, and the model will suggest the next word.</label>
+      <textarea id="context" rows="4" placeholder="Start typing here…">so, are we really at</textarea>
+
+      <div class="suggest-bar" id="suggest-bar">
+        <button class="chip" data-word=""><span class="w">…</span></button>
+        <button class="chip" data-word=""><span class="w">…</span></button>
+        <button class="chip" data-word=""><span class="w">…</span></button>
+      </div>
+
+      <div class="meta-row">
+        <span class="badge" id="model-badge">Model: —</span>
+        <span class="badge" id="arm-badge">Arm: —</span>
+        <span class="badge" id="latency-badge">Latency: —</span>
+        <span class="badge" id="cache-badge">Cache: —</span>
+        <span class="badge drift" id="drift-badge">Drift: —</span>
+      </div>
+    </section>
+
+    <section class="card tips">
+      <h2>How it works</h2>
+      <ol>
+        <li>Your text is tokenized and encoded by the <strong>shared feature store</strong> — the same code path used in training.</li>
+        <li>The last three words feed the <strong>LSTM</strong>, which returns the top three next-word candidates.</li>
+        <li>Requests are <strong>micro-batched</strong> and <strong>cached</strong>; every response shows which model version served it.</li>
+        <li>Click a suggestion to insert it. The click is recorded as feedback, and the acceptance rate feeds the A/B comparison.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Predictive-Keyboard-Model · ML system demo</span>
+    <a href="/api/metrics">/api/metrics</a>
+    <a href="/api/models">/api/models</a>
+    <a href="/docs">API docs</a>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
