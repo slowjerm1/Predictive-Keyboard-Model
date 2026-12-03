@@ -293,16 +293,67 @@ $ curl "http://localhost:8000/api/suggest?context=holmes%20looked%20at%20the"
 
 ## Testing
 
+The suite has **41 tests**: 31 unit tests and 10 system tests. Install the dependencies first
+(see [Quick start](#quick-start)); no trained model or downloaded data is needed, because the
+tests train tiny models on a built-in corpus inside a temporary directory.
+
+| Suite | Tests | Command |
+|---|---:|---|
+| **Unit** | 31 | `.venv/bin/python -m pytest tests/ -q --ignore=tests/test_serving.py` |
+| **System** | 10 | `.venv/bin/python -m pytest tests/test_serving.py -q` |
+| **All** | 41 | `.venv/bin/python -m pytest tests/ -q` |
+
+### Unit tests
+
 ```bash
-.venv/bin/python -m pytest tests/ -q
-# 41 passed
+.venv/bin/python -m pytest tests/ -q --ignore=tests/test_serving.py
+# 31 passed
 ```
 
-The suite covers tokenization (Treebank-style contractions like `don't → do + n't`), the feature
-store round-trip, sliding-window datasets, the LSTM, the registry lifecycle (including stale
-multi-writer sync), drift math (boundedness, window eviction), LRU caching, micro-batching, the
-retraining controller, and the full serving flow: cache hits, deterministic A/B routing, shadow
-mode, feedback, and page rendering.
+Each component is tested in isolation:
+
+- **Tokenizer**: Treebank-style contractions (`don't → do + n't`), punctuation, numbers, quotes.
+- **Feature store**: vocabulary ranking, encode/decode and save/load round-trips, OOV handling.
+- **Dataset**: sliding windows, tensor shapes, train/validation split and loaders.
+- **Model**: forward pass, top-k inference, checkpoint round-trip.
+- **Registry**: version lifecycle and stale multi-writer sync.
+- **Drift**: Jensen-Shannon boundedness, unseen words, window eviction.
+- **Caching and batching**: LRU eviction, micro-batch grouping and splitting.
+- **Retraining**: candidate takeover, shadow start, failure reporting, cooldown.
+
+### System tests
+
+```bash
+.venv/bin/python -m pytest tests/test_serving.py -q
+# 10 passed
+```
+
+These run the full serving stack (FastAPI app, registry, feature store, cache, batcher, A/B
+router and metrics) in-process with two trained model versions. They cover health checks,
+top-3 suggestions, input validation, cache hits, feedback and CTR, the metrics snapshot,
+deterministic A/B routing, shadow mode, model promotion, and serving the web pages.
+
+### Live smoke test
+
+To check a real running server end to end, start it in one terminal and query it from another:
+
+```bash
+# terminal 1: train v1 and serve
+.venv/bin/python -m predictive_keyboard.cli train
+.venv/bin/python -m predictive_keyboard.cli serve
+
+# terminal 2: query the live API
+curl http://localhost:8000/api/health
+curl "http://localhost:8000/api/suggest?context=holmes%20looked%20at%20the"
+```
+
+### Useful pytest options
+
+```bash
+.venv/bin/python -m pytest tests/test_drift.py -v                  # one file, verbose
+.venv/bin/python -m pytest tests/ -k "cache or batch" -q           # tests matching a keyword
+.venv/bin/python -m pytest tests/ -x -q                            # stop at the first failure
+```
 
 ## Configuration
 
@@ -342,7 +393,7 @@ predictive_keyboard/
     └── retrain.py      Continuous learning loop
 web/                    Keyboard UI and live dashboard (vanilla JS, zero CDN dependencies)
 scripts/                Corpus download and end-to-end demo
-tests/                  Pytest suite (41 tests)
+tests/                  Pytest suite (31 unit + 10 system tests)
 data/                   Sherlock Holmes corpus (public domain)
 docs/images/            README screenshots (real captures of the running app)
 ```
