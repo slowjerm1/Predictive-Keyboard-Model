@@ -24,6 +24,10 @@ detection with a retraining loop, and a live metrics dashboard.
 > *"The model is just 5% of the system. The real challenge? Building the infrastructure that
 > keeps it alive."* That is exactly what this project demonstrates.
 
+> **New here?** The [illustrated user guide](docs/USER_GUIDE.md) walks through every screen with annotated
+> screenshots, from raw text to retraining ([PDF](docs/USER_GUIDE.pdf) ·
+> [Word appendices](docs/Appendix_I_J_Walkthrough_and_User_Guide.docx)).
+
 ## Table of contents
 
 - [Architecture](#architecture)
